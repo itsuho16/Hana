@@ -5,6 +5,7 @@ name: Build iOS IPA
   push:
     branches:
       - main
+      - duo-adaptation
     tags:
       - 'v*'
   pull_request:
@@ -12,12 +13,12 @@ name: Build iOS IPA
       - main
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-ios:
     name: Build unsigned IPA
-    runs-on: macos-26
+    runs-on: xcode-27
 
     env:
       SCHEME: Hana
@@ -64,11 +65,13 @@ jobs:
             echo "RELEASE_VERSION=$RELEASE_VERSION"
           } >> "$GITHUB_ENV"
 
-      - name: Select Xcode
+      - name: Select Xcode 27
         run: |
-          if [ -d /Applications/Xcode_26.5.app/Contents/Developer ]; then
-            echo "DEVELOPER_DIR=/Applications/Xcode_26.5.app/Contents/Developer" >> "$GITHUB_ENV"
-          fi
+          set -euo pipefail
+          ls -d /Applications/Xcode*.app
+          xcode="$(ls -d /Applications/Xcode_27*.app | sort -V | tail -n 1)"
+          echo "Selecting $xcode"
+          sudo xcode-select -s "$xcode/Contents/Developer"
 
       - name: Show build environment
         run: |
@@ -142,3 +145,15 @@ jobs:
           path: artifacts/*.zip
           if-no-files-found: error
           archive: false
+
+      - name: Publish IPA release
+        if: github.ref_name == 'duo-adaptation'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          ls -lh artifacts
+          gh release create "duo-build-${{ github.run_number }}" artifacts/*.ipa \
+            --title "Hana iPhone Duo build ${{ github.run_number }}" \
+            --notes "Unsigned IPA built with Xcode 27 / iOS 27 SDK from the duo-adaptation branch (commit ${{ github.sha }}). Self-sign with AltStore / SideStore." \
+            --target "${{ github.sha }}"
