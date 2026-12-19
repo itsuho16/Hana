@@ -4,7 +4,9 @@ import UIKit
 typealias HanaInterfaceOrientationMask = UIInterfaceOrientationMask
 
 enum HanaInterfaceOrientationController {
-    private static let normalMask: HanaInterfaceOrientationMask = UIDevice.current.userInterfaceIdiom == .pad ? .all : .portrait
+    // iPhone Duo adaptation: allow rotation on iPhone too, so the unfolded
+    // inner display (and landscape on the outer display) is not portrait-locked.
+    private static let normalMask: HanaInterfaceOrientationMask = UIDevice.current.userInterfaceIdiom == .pad ? .all : .allButUpsideDown
     private static var currentMask: HanaInterfaceOrientationMask = normalMask
     private static var isVideoFullscreenActive = false
     private static var preparationTask: Task<Void, Never>?
