@@ -37,7 +37,7 @@ enum HanaSettingsKey {
 }
 
 enum HanaSiteBaseURL {
-    static let defaultValue = "https://hanime1.me/"
+    static let defaultValue = "https://hanimeone.me/"
     static let options: [String] = [
         "https://hanime1.me/",
         "https://hanime1.com/",
