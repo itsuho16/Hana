@@ -439,11 +439,14 @@ struct HanimeHTMLParser {
 
     private func parseResolutionLinks(from body: Element) throws -> [ResolutionLink] {
         var links = [ResolutionLink]()
-        let sources = try body.select("video#player source[src]").array()
+        // 2026-12 站点把 <source> 地址移到 data-src，由页面脚本写回 src；
+        // 静态 HTML 里只有 data-src，旧页面只有 src。优先 data-src，回退 src。
+        let sources = try body.select("video#player source").array()
         for source in sources {
             let size = try source.attr("size").trimmedNonEmpty()
             let quality = size.map { "\($0)P" } ?? "Unknown"
-            guard let url = try firstURL(from: source, attribute: "src") else { continue }
+            guard let url = try firstURL(from: source, attribute: "data-src")
+                ?? firstURL(from: source, attribute: "src") else { continue }
             links.append(ResolutionLink(
                 quality: quality,
                 url: url,
