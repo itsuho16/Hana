@@ -1,0 +1,3 @@
+Retrigger iOS IPA build after runner allocation failure.
+Previous run: 52676732384 (job not acquired by hosted runner, GitHub internal error)
+Triggered: 2026-12-30 13:38 JST
