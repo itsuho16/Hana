@@ -250,6 +250,8 @@ struct HanimeInfo: Identifiable, Hashable, Sendable {
     let uploadTime: String?
     let artist: String?
     let style: Style
+    /// 自定义播放清单里的条目 ID（卡片 id="playlist-item-<ID>"），删除条目时使用。
+    var playlistItemID: String? = nil
 
     static let placeholders: [HanimeInfo] = [
         HanimeInfo(
@@ -377,6 +379,15 @@ struct ResolutionLink: Identifiable, Hashable, Sendable {
     let quality: String
     let url: URL
     let mimeType: String?
+
+    /// 清晰度对应的视频高度：「4K」→ 2160，「1080P」→ 1080；无法识别为 nil。
+    var height: Int? {
+        switch quality.uppercased() {
+        case "4K": 2160
+        case "8K": 4320
+        default: Int(quality.uppercased().prefix { $0.isNumber })
+        }
+    }
 }
 
 struct HanimeVideo: Identifiable, Hashable, Sendable {
@@ -450,7 +461,7 @@ struct HanimeComment: Identifiable, Hashable, Sendable {
     let isChildComment: Bool
     let hasMoreReplies: Bool
     let replyCount: Int?
-    let commentID: String?
+    var commentID: String?
     var post: HanimeCommentPost
     let reportableID: String?
     let reportableType: String?
@@ -493,9 +504,24 @@ struct HanimeComment: Identifiable, Hashable, Sendable {
 }
 
 struct HanimeCommentsPage: Hashable, Sendable {
-    let comments: [HanimeComment]
+    var comments: [HanimeComment]
     let currentUserID: String?
     let csrfToken: String?
+    /// 网站分批返回评论（每批 100 条）；非 nil 表示还有下一批，值为请求用的 offset。
+    var nextOffset: Int? = nil
+
+    var hasMore: Bool { nextOffset != nil }
+
+    /// 追加下一批评论，按 id 去重并保留先出现的那条。
+    func appending(_ next: HanimeCommentsPage) -> HanimeCommentsPage {
+        var copy = self
+        var seen = Set(comments.map(\.id))
+        let added = next.comments.filter { seen.insert($0.id).inserted }
+        copy.comments += added
+        // 一批里没有新评论就停止翻页，避免服务器重复返回同一批时无限加载。
+        copy.nextOffset = added.isEmpty ? nil : next.nextOffset
+        return copy
+    }
 }
 
 enum LoadableState<Value> {

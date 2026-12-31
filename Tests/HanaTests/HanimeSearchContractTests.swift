@@ -23,6 +23,17 @@ struct HanimeSearchContractTests {
         #expect(valuesByTitle["雷火剑"] == nil)
     }
 
+    @Test("2026-12 site filter sync: 4K tag, new tags, preview genre, sort order")
+    func december2026FilterSync() {
+        let tagValues = Set(HanimeSearchOptionCatalog.tagSections.flatMap(\.options).compactMap(\.value))
+        #expect(tagValues.contains("4K"))
+        #expect(!tagValues.contains("1080p"))
+        #expect(tagValues.isSuperset(of: ["大屁股", "黑屌", "體育倉庫", "看護手交", "臀浪"]))
+
+        #expect(HanimeSearchOptionCatalog.genres.last?.value == "新番預告")
+        #expect(HanimeSearchOptionCatalog.sortOptions.suffix(2).compactMap(\.value) == ["時長最長", "他們在看"])
+    }
+
     @Test("detail tags and endpoints send catalog search keys")
     func tagRequestValues() {
         #expect(HanimeSearchOptionCatalog.tagSearchKey(matching: "丸子头") == "丸子頭")

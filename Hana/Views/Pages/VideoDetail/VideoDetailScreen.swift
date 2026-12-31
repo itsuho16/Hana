@@ -378,11 +378,13 @@ struct VideoDetailScreen: View {
 
     private func preferredLink(in video: HanimeVideo, preferenceRawValue: String) -> ResolutionLink? {
         let normalizedPreference = HanaVideoQualityPreference.normalizedRawValue(preferenceRawValue)
-        guard let preference = HanaVideoQualityPreference(rawValue: normalizedPreference),
-              let match = video.resolutions.first(where: { $0.quality.localizedCaseInsensitiveContains(preference.qualityText) }) else {
+        guard let preference = HanaVideoQualityPreference(rawValue: normalizedPreference) else {
             return video.resolutions.first
         }
-        return match
+        // 没有偏好的清晰度时取不高于偏好的最高一档，避免默认 1080P 时退到 4K。
+        return video.resolutions.first { $0.height == preference.height }
+            ?? video.resolutions.first { ($0.height ?? .max) <= preference.height }
+            ?? video.resolutions.first
     }
 
     private func playbackQualityTitle(for video: HanimeVideo) -> String {

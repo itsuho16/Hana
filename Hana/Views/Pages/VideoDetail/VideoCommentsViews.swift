@@ -50,6 +50,10 @@ struct HanimeCommentsSection: View {
     let title: String
     @State private var state: LoadableState<HanimeCommentsPage> = .idle
     @State private var sort = HanimeCommentSort.latest
+    /// 正在进行的翻页请求。滚动触发和「加载全部」共用它，后来者等它完成而不是直接放弃。
+    @State private var pendingMoreComments: (generation: Int, task: Task<Bool, Never>)?
+    /// 每次整页重新加载都加一，翻页结果只并入发起时的那一份列表。
+    @State private var loadGeneration = 0
     @State private var draftTarget: HanimeCommentDraftTarget?
     @State private var selectedThread: HanimeComment?
     @State private var reportTarget: HanimeComment?
@@ -111,6 +115,14 @@ struct HanimeCommentsSection: View {
                                     .padding(.leading, 48)
                             }
                         }
+
+                        // 「最新」是网站顺序，滚到底再加载下一批；其他排序要先拿到全部评论才准确。
+                        HanaInfiniteScrollTrigger(
+                            isActive: page.hasMore,
+                            isLoading: pendingMoreComments != nil
+                        ) {
+                            Task { await loadMoreComments() }
+                        }
                     }
                 }
             case .failed(let message):
@@ -129,6 +141,10 @@ struct HanimeCommentsSection: View {
             if currentCommentsPage == nil {
                 await loadComments()
             }
+        }
+        .task(id: "\(taskKey)-\(sort.rawValue)-\(loadGeneration)-\(currentCommentsPage != nil)") {
+            guard sort != .latest else { return }
+            await loadAllRemainingComments()
         }
         .sheet(item: $draftTarget) { target in
             HanimeCommentComposerSheet(title: target.title) { text in
@@ -238,7 +254,7 @@ struct HanimeCommentsSection: View {
 
     private var commentCountText: String {
         guard let page = currentCommentsPage else { return "加载中" }
-        return "\(page.comments.count)"
+        return page.hasMore ? "\(page.comments.count)+" : "\(page.comments.count)"
     }
 
     private var taskKey: String {
@@ -255,6 +271,7 @@ struct HanimeCommentsSection: View {
     }
 
     private func loadComments() async {
+        loadGeneration += 1
         state = .loading
         do {
             state = .loaded(try await services.repository.comments(type: commentType, code: targetCode))
@@ -264,6 +281,53 @@ struct HanimeCommentsSection: View {
             } else {
                 state = .failed(error.localizedDescription)
             }
+        }
+    }
+
+    private func loadAllRemainingComments() async {
+        while !Task.isCancelled, currentCommentsPage?.hasMore == true {
+            guard await loadMoreComments() else { return }
+        }
+    }
+
+    /// 返回是否成功并入了一批。已有请求在进行时等它的结果。
+    @discardableResult
+    private func loadMoreComments() async -> Bool {
+        if let pending = pendingMoreComments {
+            let merged = await pending.task.value
+            // 等到的是整页刷新前的旧请求时，让调用方为新列表再请求一次。
+            return merged || pending.generation != loadGeneration
+        }
+        guard let page = currentCommentsPage, let offset = page.nextOffset else { return false }
+        let generation = loadGeneration
+        // 不挂在调用方的任务上：切换排序取消「加载全部」时，这批请求照常完成并入。
+        let task = Task {
+            let merged = await fetchMoreComments(offset: offset, generation: generation)
+            pendingMoreComments = nil
+            return merged
+        }
+        pendingMoreComments = (generation, task)
+        return await task.value
+    }
+
+    private func fetchMoreComments(offset: Int, generation: Int) async -> Bool {
+        do {
+            let next = try await services.repository.moreComments(type: commentType, code: targetCode, offset: offset)
+            // 加载期间列表可能已被整页刷新（例如发了新评论），旧的翻页结果丢弃。
+            guard generation == loadGeneration, let current = currentCommentsPage, current.nextOffset == offset else {
+                return false
+            }
+            state = .loaded(current.appending(next))
+            return true
+        } catch is CancellationError {
+            return false
+        } catch {
+            if services.siteSession.handle(error) {
+                alertMessage = .error("需要 Cloudflare 验证")
+            } else {
+                alertMessage = .error(error.localizedDescription)
+            }
+            return false
         }
     }
 
@@ -347,9 +411,9 @@ struct HanimeCommentsSection: View {
     }
 
     private func updateComment(_ updated: HanimeComment) {
-        guard case .loaded(let page) = state else { return }
-        let comments = page.comments.map { $0.id == updated.id ? updated : $0 }
-        state = .loaded(HanimeCommentsPage(comments: comments, currentUserID: page.currentUserID, csrfToken: page.csrfToken))
+        guard case .loaded(var page) = state else { return }
+        page.comments = page.comments.map { $0.id == updated.id ? updated : $0 }
+        state = .loaded(page)
     }
 }
 

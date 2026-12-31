@@ -363,6 +363,7 @@ enum HanaVideoQualityPreference: String, CaseIterable, Identifiable {
     case p480 = "480P"
     case p720 = "720P"
     case p1080 = "1080P"
+    case p2160 = "4K"
 
     var id: String { rawValue }
 
@@ -378,6 +379,15 @@ enum HanaVideoQualityPreference: String, CaseIterable, Identifiable {
 
     var qualityText: String {
         rawValue
+    }
+
+    var height: Int {
+        switch self {
+        case .p480: 480
+        case .p720: 720
+        case .p1080: 1080
+        case .p2160: 2160
+        }
     }
 }
 

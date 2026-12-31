@@ -1,0 +1,2 @@
+# Test fixture pages: keep them out of GitHub language stats.
+Tests/HanaTests/Fixtures/** linguist-detectable=false

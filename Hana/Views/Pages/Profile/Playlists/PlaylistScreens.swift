@@ -943,7 +943,7 @@ struct RemotePlaylistDetailScreen: View {
             for video in videos {
                 try await services.repository.deletePlaylistItem(
                     listCode: playlist.listCode,
-                    videoCode: video.videoCode,
+                    video: video,
                     csrfToken: csrfToken
                 )
             }

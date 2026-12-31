@@ -220,13 +220,59 @@ struct HanimeHTMLParser {
         let csrfToken = try body.select("input[name=_token]").first()?.attr("value").trimmedNonEmpty()
         let currentUserID = try body.select("input[name=comment-user-id]").first()?.attr("value").trimmedNonEmpty()
         let root = try body.getElementById("comment-start")
-        let children = root?.children().array() ?? []
-        let comments = try stride(from: 0, to: children.count, by: 4).compactMap { index in
-            let end = min(index + 4, children.count)
-            let groupHTML = try children[index..<end].map { try $0.outerHtml() }.joined()
-            return try parseCommentGroup(groupHTML, isChildComment: false)
+        // 2025-11 起每条评论是一个 div.comment-item-block；旧结构是每 4 个兄弟节点一条。
+        let blocks = try root?.getElementsByClass("comment-item-block").array() ?? []
+        let comments: [HanimeComment]
+        if !blocks.isEmpty {
+            comments = try blocks.compactMap(parseCommentBlock)
+        } else {
+            let children = root?.children().array() ?? []
+            comments = try stride(from: 0, to: children.count, by: 4).compactMap { index in
+                let end = min(index + 4, children.count)
+                let groupHTML = try children[index..<end].map { try $0.outerHtml() }.joined()
+                return try parseCommentGroup(groupHTML, isChildComment: false)
+            }
         }
-        return HanimeCommentsPage(comments: comments, currentUserID: currentUserID, csrfToken: csrfToken)
+        let sentinel = try body.getElementById("comment-scroll-sentinel")
+        let hasMore = try sentinel?.attr("data-has-more") == "1"
+        let nextOffset = try sentinel?.attr("data-next-offset").trimmedNonEmpty().flatMap(Int.init)
+        return HanimeCommentsPage(
+            comments: comments,
+            currentUserID: currentUserID,
+            csrfToken: csrfToken,
+            nextOffset: hasMore ? nextOffset : nil
+        )
+    }
+
+    /// 首批之后的评论：`loadComment?offset=` 返回 `{items_html, has_more, next_offset}`。
+    func parseMoreComments(_ json: String) throws -> HanimeCommentsPage {
+        let object = try JSONSerialization.jsonObject(with: Data(json.utf8))
+        guard let dictionary = object as? [String: Any] else {
+            throw HanimeParseError.missingRequiredField("items_html")
+        }
+        // 字段缺失或类型不对时按「没有更多」处理，与网站前端一致。
+        let html = dictionary["items_html"] as? String ?? ""
+        let body = try documentBody(from: html)
+        let comments = try body.getElementsByClass("comment-item-block").array().compactMap(parseCommentBlock)
+        let hasMore = (dictionary["has_more"] as? Bool) == true
+        let nextOffset = (dictionary["next_offset"] as? NSNumber)?.intValue
+            ?? (dictionary["next_offset"] as? String).flatMap(Int.init)
+        return HanimeCommentsPage(
+            comments: comments,
+            currentUserID: nil,
+            csrfToken: nil,
+            nextOffset: hasMore ? nextOffset : nil
+        )
+    }
+
+    private func parseCommentBlock(_ block: Element) throws -> HanimeComment? {
+        guard var comment = try parseCommentGroup(block.outerHtml(), isChildComment: false) else {
+            return nil
+        }
+        if let blockID = try block.attr("data-comment-id").trimmedNonEmpty() {
+            comment.commentID = blockID
+        }
+        return comment
     }
 
     func parseCommentReplies(_ json: String) throws -> HanimeCommentsPage {
@@ -234,10 +280,26 @@ struct HanimeHTMLParser {
         let body = try documentBody(from: html)
         let root = try body.select("div[id^=reply-start]").first()
         let children = root?.children().array() ?? []
-        let comments = try stride(from: 0, to: children.count, by: 2).compactMap { index in
-            let end = min(index + 2, children.count)
-            let groupHTML = try children[index..<end].map { try $0.outerHtml() }.joined()
-            return try parseCommentGroup(groupHTML, isChildComment: true)
+        // 2026-12 起每条回复是一个 div[data-reply-id]；旧结构是「基本信息 + 点赞表单」两个兄弟节点。
+        var comments = [HanimeComment]()
+        var index = 0
+        while index < children.count {
+            let current = children[index]
+            if current.hasAttr("data-reply-id") {
+                if var reply = try parseCommentGroup(current.outerHtml(), isChildComment: true) {
+                    reply.commentID = try current.attr("data-reply-id").trimmedNonEmpty() ?? reply.commentID
+                    comments.append(reply)
+                }
+                index += 1
+            } else if index + 1 < children.count, !children[index + 1].hasAttr("data-reply-id") {
+                let groupHTML = try current.outerHtml() + children[index + 1].outerHtml()
+                if let reply = try parseCommentGroup(groupHTML, isChildComment: true) {
+                    comments.append(reply)
+                }
+                index += 2
+            } else {
+                index += 1
+            }
         }
         return HanimeCommentsPage(comments: comments, currentUserID: nil, csrfToken: nil)
     }
@@ -300,7 +362,14 @@ struct HanimeHTMLParser {
     private func parseAccountCards(in root: Element, selector: String) throws -> [HanimeInfo] {
         try root.select(selector)
             .array()
-            .compactMap(parseNormalCard)
+            .compactMap { element in
+                guard var info = try parseNormalCard(from: element) else { return nil }
+                let elementID = element.id()
+                if elementID.hasPrefix("playlist-item-") {
+                    info.playlistItemID = String(elementID.dropFirst("playlist-item-".count)).trimmedNonEmpty()
+                }
+                return info
+            }
             .deduplicatedByVideoCode()
     }
 
@@ -340,17 +409,20 @@ struct HanimeHTMLParser {
             .array() ?? []
         let views = try stats.dropFirst().first?.text().trimmedNonEmpty()
 
-        let artistAndUploadTime = try element.select(
-            "div.subtitle a, div.video-meta-data a, div.grid-subtitle a"
-        )
-            .first()?
-            .text()
-            .trimmedNonEmpty()
-        let parts = artistAndUploadTime?
-            .components(separatedBy: "•")
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-        let artist = parts?.first?.trimmedNonEmpty()
-        let uploadTime = parts?.dropFirst().first?.trimmedNonEmpty()
+        // 旧卡片是 <a>作者 • 时间</a>；2026-08 起时间移到 <a> 之外的 <span>。
+        let subtitle = try element.select("div.subtitle, div.video-meta-data, div.grid-subtitle").first()
+        var artist: String?
+        var uploadTime: String?
+        if let text = try subtitle?.text(), text.contains("•") {
+            let parts = text.components(separatedBy: "•")
+            artist = parts.first?.trimmedNonEmpty()
+            uploadTime = parts.dropFirst().first?.trimmedNonEmpty()
+        } else if let link = try subtitle?.select("a").first() {
+            artist = try link.text().trimmedNonEmpty()
+            let timeSpan = try subtitle?.select("span.subtitle-time").first()
+                ?? subtitle?.children().first { $0.tagName() == "span" }
+            uploadTime = try timeSpan?.text().trimmedNonEmpty()
+        }
 
         return HanimeInfo(
             title: title,
@@ -438,20 +510,19 @@ struct HanimeHTMLParser {
     }
 
     private func parseResolutionLinks(from body: Element) throws -> [ResolutionLink] {
-        var links = [ResolutionLink]()
-        // 2026-12 站点把 <source> 地址移到 data-src，由页面脚本写回 src；
-        // 静态 HTML 里只有 data-src，旧页面只有 src。优先 data-src，回退 src。
+        var links = [(height: Int?, link: ResolutionLink)]()
+        // 2026-12 起站点把地址放在 data-src，由页面脚本写回 src；旧页面只有 src。
         let sources = try body.select("video#player source").array()
         for source in sources {
-            let size = try source.attr("size").trimmedNonEmpty()
-            let quality = size.map { "\($0)P" } ?? "Unknown"
+            let size = try source.attr("size").trimmedNonEmpty() ?? source.attr("label").trimmedNonEmpty()
+            let height = size.flatMap(Self.videoHeight(from:))
             guard let url = try firstURL(from: source, attribute: "data-src")
                 ?? firstURL(from: source, attribute: "src") else { continue }
-            links.append(ResolutionLink(
-                quality: quality,
+            links.append((height, ResolutionLink(
+                quality: height.map(Self.qualityLabel(forHeight:)) ?? "Unknown",
                 url: url,
                 mimeType: try source.attr("type").trimmedNonEmpty()
-            ))
+            )))
         }
 
         if links.isEmpty,
@@ -461,12 +532,43 @@ struct HanimeHTMLParser {
             .compactMap(scriptSource(from:))
             .first,
            let url = resolvedURL(from: source) {
-            links.append(ResolutionLink(quality: "Unknown", url: url, mimeType: nil))
+            links.append((nil, ResolutionLink(quality: "Unknown", url: url, mimeType: nil)))
         }
 
-        let qualityOrder = ["1080P": 0, "720P": 1, "480P": 2, "240P": 3, "Unknown": 4]
-        return links.sorted {
-            qualityOrder[$0.quality, default: 99] < qualityOrder[$1.quality, default: 99]
+        // 从高到低；无法识别高度的放最后，避免被当成最高画质。
+        return links.enumerated().sorted { lhs, rhs in
+            switch (lhs.element.height, rhs.element.height) {
+            case let (left?, right?) where left != right:
+                return left > right
+            case (.some, .none):
+                return true
+            case (.none, .some):
+                return false
+            default:
+                return lhs.offset < rhs.offset
+            }
+        }.map(\.element.link)
+    }
+
+    /// 站点用 size 给出视频高度（720、1080、2160），也可能是 1080P、4K 这类写法。
+    private static func videoHeight(from value: String) -> Int? {
+        let normalized = value.trimmingCharacters(in: .whitespaces).uppercased()
+        switch normalized {
+        case "4K", "UHD":
+            return 2160
+        case "8K":
+            return 4320
+        default:
+            let digits = normalized.prefix { $0.isNumber }
+            return Int(digits).flatMap { $0 > 0 ? $0 : nil }
+        }
+    }
+
+    private static func qualityLabel(forHeight height: Int) -> String {
+        switch height {
+        case 2160: "4K"
+        case 4320: "8K"
+        default: "\(height)P"
         }
     }
 
@@ -726,14 +828,7 @@ struct HanimeHTMLParser {
             username: username,
             date: date,
             content: content,
-            thumbUp: try body.getElementById("comment-like-form-wrapper")?
-                .select("span[style]")
-                .array()
-                .dropFirst()
-                .first?
-                .text()
-                .trimmedNonEmpty()
-                .flatMap(Int.init),
+            thumbUp: try parseCommentThumbUp(in: body, likesCount: post.commentLikesCount),
             isChildComment: isChildComment,
             hasMoreReplies: (try body.select("div[class^=load-replies-btn]").first()) != nil,
             replyCount: firstCapture(in: replyCountText, pattern: #"(\d+)"#).flatMap(Int.init),
@@ -744,8 +839,25 @@ struct HanimeHTMLParser {
         )
     }
 
+    private func parseCommentThumbUp(in body: Element, likesCount: Int?) throws -> Int? {
+        if let wrapper = try body.getElementById("comment-like-form-wrapper") {
+            return try wrapper.select("span[style]").array().dropFirst().first?.text().trimmedNonEmpty().flatMap(Int.init)
+        }
+        // 新版回复没有 comment-like-form-wrapper：登录时读表单里的计数，否则读 thumb_up 图标后的数字。
+        if let likesCount {
+            return likesCount
+        }
+        let spans = try body.select("span").array()
+        if let icon = try spans.first(where: { try $0.text().trimmingCharacters(in: .whitespaces) == "thumb_up" }),
+           let value = try icon.nextElementSibling()?.text().trimmedNonEmpty().flatMap(Int.init) {
+            return value
+        }
+        return nil
+    }
+
     private func firstURL(from element: Element?, attribute: String) throws -> URL? {
-        guard let element else { return nil }
+        // 空属性经 abs: 解析会变成 baseURL，不能当成有效地址。
+        guard let element, try element.attr(attribute).trimmedNonEmpty() != nil else { return nil }
         let absolute = try element.attr("abs:\(attribute)")
         if let url = resolvedURL(from: absolute) {
             return url

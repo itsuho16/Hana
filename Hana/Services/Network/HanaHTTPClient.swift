@@ -171,7 +171,7 @@ final class HanaHTTPClient {
 
     func deleteJSON(
         to endpoint: HanaEndpoint,
-        body: [String: String],
+        body: [String: String]?,
         csrfToken: String? = nil
     ) async throws -> Data {
         let url = try endpoint.url(relativeTo: baseURL)
@@ -182,12 +182,14 @@ final class HanaHTTPClient {
         pageHeaders(for: url).forEach { key, value in
             request.setValue(value, forHTTPHeaderField: key)
         }
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("application/json, text/plain, */*", forHTTPHeaderField: "Accept")
         if let csrfToken {
             request.setValue(csrfToken, forHTTPHeaderField: "X-CSRF-TOKEN")
         }
-        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        if let body {
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        }
 
         let (data, httpResponse) = try await responseData(for: request)
 

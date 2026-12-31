@@ -12,14 +12,6 @@ enum AppBuildInfo {
         bundleString(for: "HanaBuildLabel") ?? defaultBuildLabel
     }
 
-    static var isLocalBuild: Bool {
-        buildChannel == "local"
-    }
-
-    static var isOfficialBuild: Bool {
-        buildChannel == "main"
-    }
-
     static func displayVersion(baseVersion: String) -> String {
         displayVersion(baseVersion: baseVersion, buildLabel: buildLabel)
     }
@@ -35,22 +27,6 @@ enum AppBuildInfo {
             return normalizedVersion
         }
         return "\(normalizedVersion) (\(normalizedLabel))"
-    }
-
-    static func telemetryBuildNumber(buildNumber: String?) -> String? {
-        telemetryBuildNumber(buildChannel: buildChannel, buildNumber: buildNumber)
-    }
-
-    static func telemetryBuildNumber(buildChannel: String, buildNumber: String?) -> String? {
-        guard buildChannel == "main" else {
-            return nil
-        }
-
-        let normalizedBuildNumber = buildNumber?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        if normalizedBuildNumber.isEmpty {
-            return nil
-        }
-        return normalizedBuildNumber
     }
 
     private static func bundleString(for key: String) -> String? {

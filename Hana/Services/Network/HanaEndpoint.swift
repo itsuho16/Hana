@@ -74,11 +74,15 @@ struct HanaEndpoint: Hashable, Sendable {
         ])
     }
 
-    static func comments(type: String = "video", code: String) -> HanaEndpoint {
-        HanaEndpoint(path: "loadComment", queryItems: [
+    static func comments(type: String = "video", code: String, offset: Int? = nil) -> HanaEndpoint {
+        var queryItems = [
             URLQueryItem(name: "type", value: type),
             URLQueryItem(name: "id", value: code)
-        ])
+        ]
+        if let offset {
+            queryItems.append(URLQueryItem(name: "offset", value: String(offset)))
+        }
+        return HanaEndpoint(path: "loadComment", queryItems: queryItems)
     }
 
     static func commentReplies(commentID: String) -> HanaEndpoint {
@@ -103,8 +107,8 @@ struct HanaEndpoint: Hashable, Sendable {
         HanaEndpoint(path: "playlist/\(listCode)")
     }
 
-    static func deletePlaylistItem() -> HanaEndpoint {
-        HanaEndpoint(path: "deletePlayitem")
+    static func playlistItem(id: String) -> HanaEndpoint {
+        HanaEndpoint(path: "playlist/items/\(id)")
     }
 
     static func deleteUserTabItem(videoCode: String) -> HanaEndpoint {

@@ -29,7 +29,7 @@ Hana 采用 GNU Affero General Public License v3.0 or later 发布。完整许�
 
 Copyright 2026-present Kanscape and contributors.
 
-本项目是使用 SwiftUI 实现的 Hanime1 客户端。部分搜索选项资源和 HKeyframes 资源来自 Han1meViewer，并按 Apache License 2.0 保留原始版权声明和许可证文本。第三方依赖与资源来源见 [NOTICE](NOTICE) 和 [LICENSES](LICENSES)。
+本项目是使用 SwiftUI 实现的 Hanime1 客户端。部分搜索选项资源、HKeyframes 资源和部分测试样例来自 Han1meViewer，并按 Apache License 2.0 保留原始版权声明和许可证文本。第三方依赖与资源来源见 [NOTICE](NOTICE) 和 [LICENSES](LICENSES)。
 
 ## 运行项目
 

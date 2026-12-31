@@ -29,6 +29,7 @@
 		F44DB4D22FB790000C55FF9 /* related-videos-normal.html in Resources */ = {isa = PBXBuildFile; fileRef = F44DB4D32FB790000C55FF9 /* related-videos-normal.html */; };
 		F44DB4D42FB790000C55FF9 /* related-videos-simplified.html in Resources */ = {isa = PBXBuildFile; fileRef = F44DB4D52FB790000C55FF9 /* related-videos-simplified.html */; };
 		F44DB4D72FB790000C55FF9 /* related-videos-grid.html in Resources */ = {isa = PBXBuildFile; fileRef = F44DB4D82FB790000C55FF9 /* related-videos-grid.html */; };
+		F4517E022FD0000000000002 /* HanimeSiteCompatTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4517E012FD0000000000001 /* HanimeSiteCompatTests.swift */; };
 		F4A100072FB8000000000007 /* HanimeHomeParserTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4A100012FB8000000000001 /* HanimeHomeParserTests.swift */; };
 		F4A100082FB8000000000008 /* HanimeHomeRepositoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4A100022FB8000000000002 /* HanimeHomeRepositoryTests.swift */; };
 		F4A100092FB8000000000009 /* home-recommendations-reference.html in Resources */ = {isa = PBXBuildFile; fileRef = F4A100042FB8000000000004 /* home-recommendations-reference.html */; };
@@ -74,6 +75,7 @@
 		F44DB4D32FB790000C55FF9 /* related-videos-normal.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = "related-videos-normal.html"; sourceTree = "<group>"; };
 		F44DB4D52FB790000C55FF9 /* related-videos-simplified.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = "related-videos-simplified.html"; sourceTree = "<group>"; };
 		F44DB4D82FB790000C55FF9 /* related-videos-grid.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = "related-videos-grid.html"; sourceTree = "<group>"; };
+		F4517E012FD0000000000001 /* HanimeSiteCompatTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HanimeSiteCompatTests.swift; sourceTree = "<group>"; };
 		F4A100012FB8000000000001 /* HanimeHomeParserTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HanimeHomeParserTests.swift; sourceTree = "<group>"; };
 		F4A100022FB8000000000002 /* HanimeHomeRepositoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HanimeHomeRepositoryTests.swift; sourceTree = "<group>"; };
 		F4A100042FB8000000000004 /* home-recommendations-reference.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = "home-recommendations-reference.html"; sourceTree = "<group>"; };
@@ -166,6 +168,7 @@
 				F44DB4B02FB770000C55FF9 /* HanaSessionCookieStoreTests.swift */,
 				F44DB4D12FB790000C55FF9 /* HanimeRelatedVideosParserTests.swift */,
 				F4A100012FB8000000000001 /* HanimeHomeParserTests.swift */,
+				F4517E012FD0000000000001 /* HanimeSiteCompatTests.swift */,
 				F4A100022FB8000000000002 /* HanimeHomeRepositoryTests.swift */,
 				F4FAFE012FB900000C55FF9 /* HanimeFavoriteRepositoryTests.swift */,
 				F4CFCF012FC0000000000001 /* HanaHTTPClientCloudflareTests.swift */,
@@ -350,6 +353,7 @@
 				F44DB4B12FB770000C55FF9 /* HanaSessionCookieStoreTests.swift in Sources */,
 				F44DB4D02FB790000C55FF9 /* HanimeRelatedVideosParserTests.swift in Sources */,
 				F4A100072FB8000000000007 /* HanimeHomeParserTests.swift in Sources */,
+				F4517E022FD0000000000002 /* HanimeSiteCompatTests.swift in Sources */,
 				F4A100082FB8000000000008 /* HanimeHomeRepositoryTests.swift in Sources */,
 				F4FAFE022FB900000C55FF9 /* HanimeFavoriteRepositoryTests.swift in Sources */,
 				F4CFCF022FC0000000000002 /* HanaHTTPClientCloudflareTests.swift in Sources */,
@@ -514,7 +518,7 @@
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
-				MARKETING_VERSION = 1.1.0;
+				MARKETING_VERSION = 1.1.1;
 				PRODUCT_BUNDLE_IDENTIFIER = sh.celia.hana;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
@@ -559,7 +563,7 @@
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
-				MARKETING_VERSION = 1.1.0;
+				MARKETING_VERSION = 1.1.1;
 				PRODUCT_BUNDLE_IDENTIFIER = sh.celia.hana;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
